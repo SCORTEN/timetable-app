@@ -1,0 +1,742 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+<meta name="theme-color" content="#030b17">
+<link rel="manifest" href="/manifest.json">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Timetable">
+<title>Semester Timetable</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+<style>
+  :root { color-scheme: dark; --bg:#030b17; --panel:#0a2238; --panel2:#0d2a45; --chip:#123452; --ink:#f1f5ff; --muted:#8fa3bf; --accent:#1f6bff; --line:#1b3a5a; --red:#ff3b6b; --cyan:#7ff3ff; }
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  html,body { margin:0; background:var(--bg); color:var(--ink); font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; min-height:100%; }
+  body { padding-bottom:env(safe-area-inset-bottom); }
+  .wrap { max-width:1000px; margin:0 auto; padding:18px 16px 40px; }
+  header { display:flex; flex-wrap:wrap; justify-content:space-between; align-items:flex-end; gap:10px; margin-bottom:16px; }
+  h1 { margin:0; font-size:clamp(22px,4vw,30px); }
+  .sub { color:var(--muted); font-size:14px; margin-top:4px; }
+  .btn { padding:9px 16px; border-radius:10px; border:1px solid var(--line); background:var(--panel); color:var(--ink); cursor:pointer; font:inherit; font-weight:600; }
+  .btn:hover { background:var(--panel2); }
+  .btn.primary { background:var(--accent); border-color:var(--accent); color:#fff; box-shadow:0 0 18px rgba(31,107,255,.45); }
+  .tabs { display:flex; gap:8px; overflow-x:auto; padding-bottom:6px; margin-bottom:14px; scrollbar-width:none; }
+  .tabs::-webkit-scrollbar { display:none; }
+  .tab { flex:0 0 auto; min-width:64px; padding:12px 14px; border-radius:14px; background:var(--chip); color:#c8d6ea; border:none; font:inherit; font-weight:700; font-size:16px; cursor:pointer; }
+  .tab.active { background:var(--accent); color:#fff; box-shadow:0 0 22px rgba(31,107,255,.55); }
+  .tab.today::after { content:""; display:block; width:5px; height:5px; border-radius:50%; background:var(--cyan); margin:4px auto 0; }
+  .satbar { background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:12px 14px; margin-bottom:14px; display:flex; flex-wrap:wrap; align-items:center; gap:10px; font-size:14px; color:var(--muted); }
+  select,input,textarea { font:inherit; color:var(--ink); background:var(--bg); border:1px solid var(--line); border-radius:9px; padding:9px 10px; width:100%; }
+  textarea { min-height:220px; resize:vertical; font-family:ui-monospace,Consolas,monospace; font-size:13px; }
+  .list { display:grid; gap:14px; }
+  .card { background:linear-gradient(180deg,var(--panel),var(--panel2)); border:1.5px solid var(--c,#7c3aed); border-radius:16px; padding:16px 18px; display:flex; flex-wrap:wrap; gap:12px; justify-content:space-between; align-items:center; box-shadow:0 0 18px -8px var(--c,#7c3aed); }
+  .card h3 { margin:0 0 10px; font-size:clamp(18px,3vw,22px); }
+  .chips { display:flex; flex-wrap:wrap; gap:8px; }
+  .chip { background:var(--chip); border-radius:9px; padding:7px 11px; font-size:14px; }
+  .chip.time { font-weight:600; }
+  .code { border:1.5px solid var(--cyan); color:var(--cyan); border-radius:999px; padding:8px 16px; font-weight:700; font-size:15px; white-space:nowrap; }
+  .meta { color:var(--muted); font-size:13px; margin-top:8px; }
+  .card .right { display:flex; flex-direction:column; align-items:flex-end; gap:8px; }
+  .card button { padding:5px 10px; font-size:12px; }
+  .empty { color:var(--muted); text-align:center; padding:40px 10px; border:1px dashed var(--line); border-radius:14px; }
+  .section-title { color:var(--muted); font-size:13px; text-transform:uppercase; letter-spacing:.08em; margin:22px 0 10px; }
+  .overlay { position:fixed; inset:0; background:rgba(0,0,0,.6); display:none; align-items:center; justify-content:center; padding:14px; z-index:20; }
+  .overlay.open { display:flex; }
+  .modal { background:var(--panel); border:1px solid var(--line); border-radius:16px; padding:20px; width:100%; max-width:560px; max-height:92vh; overflow:auto; }
+  .modal h2 { margin:0 0 6px; font-size:20px; }
+  .modal p { color:var(--muted); font-size:13px; margin:0 0 12px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+  label { display:flex; flex-direction:column; gap:6px; font-size:13px; color:var(--muted); margin-bottom:10px; }
+  .actions { display:flex; justify-content:flex-end; gap:8px; margin-top:12px; flex-wrap:wrap; }
+  .err { color:var(--red); font-size:13px; min-height:18px; margin-top:8px; }
+  @media (min-width:760px) { .list { grid-template-columns:1fr 1fr; } }
+  @media (max-width:520px) { .grid2 { grid-template-columns:1fr; } .card .right { align-items:flex-start; } header .btn { flex:1; } }
+  @media print { .no-print, .tabs, .satbar { display:none !important; } body { background:#fff; color:#000; } }
+  /* ===== Aesthetic theme: black, matte glass, neon accents ===== */
+  :root {
+    --bg:#000; --glass:rgba(255,255,255,.04); --glass-hi:rgba(255,255,255,.09);
+    --edge:rgba(255,255,255,.09); --ink:#f5f5f7; --muted:#8e8e98;
+    --accent:#a78bfa; --accent2:#22d3ee; --red:#fb7185;
+  }
+  html,body { background:
+    radial-gradient(900px 500px at 10% -10%, rgba(167,139,250,.18), transparent 60%),
+    radial-gradient(800px 500px at 110% 10%, rgba(34,211,238,.12), transparent 60%),
+    #000; font-family:"Space Grotesk", system-ui, sans-serif; letter-spacing:.2px; }
+  h1 { font-size:clamp(26px,5vw,38px); font-weight:700; letter-spacing:-.5px;
+       background:linear-gradient(90deg,#fff,#c4b5fd 60%,#67e8f9); -webkit-background-clip:text; background-clip:text; color:transparent; }
+  .sub { font-family:"JetBrains Mono", monospace; font-size:12px; text-transform:uppercase; letter-spacing:2px; color:var(--muted); }
+  .btn { border-radius:999px; border:1px solid var(--edge); background:var(--glass-hi); color:var(--ink);
+         backdrop-filter:blur(14px); -webkit-backdrop-filter:blur(14px); transition:transform .15s, box-shadow .2s; font-family:inherit; }
+  .btn:hover { background:rgba(255,255,255,.14); transform:translateY(-1px); }
+  .btn.primary { background:linear-gradient(135deg,#8b5cf6,#22d3ee); border:none; color:#050505; font-weight:700;
+                 box-shadow:0 8px 30px -6px rgba(139,92,246,.7); }
+  .tabs { gap:10px; }
+  .tab { border-radius:999px; background:var(--glass); border:1px solid var(--edge); color:var(--muted);
+         backdrop-filter:blur(10px); font-family:inherit; transition:all .2s; }
+  .tab.active { background:linear-gradient(135deg,#8b5cf6,#22d3ee); color:#050505; border-color:transparent;
+                box-shadow:0 0 28px -4px rgba(139,92,246,.8); }
+  .tab.today::after { background:#67e8f9; box-shadow:0 0 8px #67e8f9; }
+  .satbar, .modal { background:rgba(12,12,16,.7); border:1px solid var(--edge);
+                    backdrop-filter:blur(24px) saturate(140%); -webkit-backdrop-filter:blur(24px) saturate(140%); }
+  .card { background:linear-gradient(160deg,rgba(255,255,255,.07),rgba(255,255,255,.015));
+          border:1px solid var(--edge); border-left:3px solid var(--c,#a78bfa); border-radius:22px;
+          backdrop-filter:blur(18px) saturate(130%); -webkit-backdrop-filter:blur(18px) saturate(130%);
+          box-shadow:inset 0 1px 0 rgba(255,255,255,.06), 0 18px 40px -18px rgba(0,0,0,.9); transition:transform .2s; }
+  .card:hover { transform:translateY(-2px); }
+  .card h3 { font-weight:600; letter-spacing:-.2px; }
+  .chip { background:rgba(255,255,255,.06); border:1px solid var(--edge); border-radius:999px;
+          font-family:"JetBrains Mono", monospace; font-size:12px; color:#d4d4d8; }
+  .chip.time { color:#fff; background:color-mix(in srgb, var(--c,#a78bfa) 22%, transparent); border-color:transparent; }
+  .code { border:1px solid var(--c,#22d3ee); color:#fff; border-radius:12px; font-family:"JetBrains Mono", monospace;
+          font-size:13px; background:color-mix(in srgb, var(--c,#22d3ee) 15%, transparent); }
+  .meta { font-family:"JetBrains Mono", monospace; font-size:11px; letter-spacing:.3px; }
+  .empty { border:1px dashed var(--edge); border-radius:22px; background:var(--glass); }
+  .section-title { font-family:"JetBrains Mono", monospace; letter-spacing:2px; }
+  .overlay { background:rgba(0,0,0,.72); backdrop-filter:blur(8px); -webkit-backdrop-filter:blur(8px); }
+  .modal { border-radius:28px; }
+  input, select, textarea { background:rgba(255,255,255,.04); border:1px solid var(--edge); border-radius:14px; color:var(--ink); }
+  input:focus, select:focus, textarea:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(167,139,250,.2); }
+  ::selection { background:var(--accent); color:#000; }
+  @media (min-width:760px) { .card { padding:20px 24px; } }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>Semester Timetable</h1>
+      <div class="sub">Your semester timetable dashboard</div>
+    </div>
+    <div style="display:flex;gap:8px" class="no-print">
+      <button class="btn" id="remBtn">Enable reminders</button>
+      <button class="btn primary" id="updateBtn">Update timetable</button>
+    </div>
+  </header>
+
+  <nav class="tabs no-print" id="tabs"></nav>
+  <div class="satbar no-print" id="satbar" style="display:none">
+    <span>Saturday shows the timetable of</span>
+    <select id="satSource" style="width:auto"></select>
+    <span>(for this week)</span>
+  </div>
+
+  <div id="list" class="list"></div>
+  <div id="unsched"></div>
+</div>
+
+<!-- Edit day/time (manual override) -->
+<div class="overlay" id="editOv">
+  <form class="modal" id="editForm">
+    <h2 id="editTitle">Edit class</h2>
+    <p>Only needed if a course's slot isn't in the grid. This replaces its automatic timing.</p>
+    <div class="grid2">
+      <label>Day
+        <select id="editDay">
+          <option>Monday</option><option>Tuesday</option><option>Wednesday</option>
+          <option>Thursday</option><option>Friday</option><option>Saturday</option>
+        </select>
+      </label>
+      <div></div>
+      <label>Start<input type="time" id="editStart" required></label>
+      <label>End<input type="time" id="editEnd" required></label>
+    </div>
+    <div class="err" id="editErr"></div>
+    <div class="actions">
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="submit" class="btn primary">Save</button>
+    </div>
+  </form>
+</div>
+
+<!-- Update from college website -->
+<div class="overlay" id="updOv">
+  <form class="modal" id="updForm">
+    <h2>Update timetable</h2>
+    <p>Copy the registered-courses table from your college website and paste it below.</p>
+    <textarea id="rawText" placeholder="Paste raw timetable here..."></textarea>
+    <div class="err" id="updErr"></div>
+    <div class="actions">
+      <button type="button" class="btn" data-close>Cancel</button>
+      <button type="submit" class="btn primary">Update</button>
+    </div>
+  </form>
+</div>
+
+<script type="text/plain" id="defaultRaw">Sl.No	Class Group	Course	L T P J C	Category	Course Option	Class Id	Slot/ Venue	Faculty Details	Registered / Updated Date & Time	Attendance Date/ Type	Status & Ref. No.
+1
+
+General (Semester)
+
+BCSE204L - Design and Analysis of Algorithms
+
+( Theory Only )
+
+3 0 0 0 3.0
+
+Discipline Core
+Regular
+
+VL2026270501227
+
+C2+TC2 -
+
+
+SJT311
+
+ERAPANENI GAYATRI -
+
+
+SCOPE
+
+01-Nov-2026 12:15
+
+02-Nov-2026
+- Biometric
+
+Registered and Approved
+
+2
+
+General (Semester)
+
+BCSE204P - Design and Analysis of Algorithms Lab
+
+( Lab Only )
+
+0 0 2 0 1.0
+
+Discipline Core
+Regular
+
+VL2026270504630
+
+L1+L2 -
+
+
+SJT417
+
+ERAPANENI GAYATRI -
+
+
+SCOPE
+
+01-Nov-2026 12:15
+
+02-Nov-2026
+- Biometric
+
+Registered and Approved
+
+3
+
+General (Semester)
+
+BCSE301L - Software Engineering
+
+( Theory Only )
+
+3 0 0 0 3.0
+
+Discipline Core
+Regular
+
+VL2026270501095
+
+F2+TF2 -
+
+
+SJT626
+
+SUDHAKAR K -
+
+
+SCOPE
+
+01-Nov-2026 12:02
+
+02-Nov-2026
+- Biometric
+
+Registered and Approved
+
+4
+
+General (Semester)
+
+BCSE301P - Software Engineering Lab
+
+( Lab Only )
+
+0 0 2 0 1.0
+
+Discipline Core
+Regular
+
+VL2026270504218
+
+L25+L26 -
+
+
+SJT316
+
+SUDHAKAR K -
+
+
+SCOPE
+
+01-Nov-2026 12:02
+
+02-Nov-2026
+- Biometric
+
+Registered and Approved
+
+5
+
+General (Semester)
+
+BCSE305L - Embedded Systems
+
+( Theory Only )
+
+3 0 0 0 3.0
+
+Discipline Core
+Regular
+
+VL2026270501268
+
+A2+TA2 -
+
+
+SJT601
+
+JIM SOLOMON RAJA D -
+
+
+SCOPE
+
+01-Nov-2026 12:03
+
+02-Nov-2026
+- Biometric
+
+Registered and Approved
+
+6
+
+General (Semester)
+
+BCSE309L - Cryptography and Network Security
+
+( Theory Only )
+
+3 0 0 0 3.0
+
+Discipline Core
+Regular
+
+VL2026270505494
+
+G2+TG2 -
+
+
+SJT603
+
+KOVENDAN A.K.P -
+
+
+SCOPE
+
+01-Nov-2026 12:02
+
+02-Nov-2026
+- Biometric
+
+Registered and Approved
+
+7
+
+General (Semester)
+
+BCSE309P - Cryptography and Network Security Lab
+
+( Lab Only )
+
+0 0 2 0 1.0
+
+Discipline Core
+Regular
+
+VL2026270505496
+
+L13+L14 -
+
+
+SJT317
+
+KOVENDAN A.K.P -
+
+
+SCOPE
+
+01-Nov-2026 12:02
+
+02-Nov-2026
+- Biometric
+
+Registered and Approved
+
+8
+
+General (Semester)
+
+BCSE318L - Data Privacy
+
+( Theory Only )
+
+3 0 0 0 3.0
+
+Discipline Elective
+Regular
+
+VL2026270506525
+
+D2+TD2 -
+
+
+SJT405
+
+KOVENDAN A.K.P -
+
+
+SCOPE
+
+03-Dec-2026 23:07
+
+04-Dec-2026
+- Biometric
+
+Registered and Approved
+
+9
+
+General (Semester)
+
+BCSE408L - Cloud Computing
+
+( Theory Only )
+
+3 0 0 0 3.0
+
+Discipline Elective
+Regular
+
+VL2026270501801
+
+B2+TB2 -
+
+
+SJT424
+
+UMADEVI K S -
+
+
+SCOPE
+
+03-Dec-2026 04:14
+
+04-Dec-2026
+- Biometric
+
+Registered and Approved
+
+10
+
+General (Semester)
+
+BSTS302P - Advanced Competitive Coding - II
+
+( Soft Skill )
+
+0 0 3 0 1.5
+
+Open Elective
+Regular
+
+VL2026270500139
+
+E2+TE2 -
+
+
+SJT602A
+
+FACE (APT) -
+
+
+SSL
+
+04-Dec-2026 18:43
+
+05-Dec-2026
+- Manual
+
+Registered and Approved
+
+Total Number Of Credits: 22.5</script>
+
+<script>
+(() => {
+  const KEY = 'semester-timetable-v3';
+  const DAYS = ['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const SHORT = ['Mon','Tue','Wed','Thu','Fri','Sat'];
+  const PALETTE = ['#a855f7','#3b82f6','#ff3b6b','#22d3ee','#22c55e','#f59e0b','#ec4899','#0ea5e9','#8b5cf6','#84cc16'];
+  const $ = id => document.getElementById(id);
+  const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+  const toMin = t => { const [h,m] = t.split(':').map(Number); return h*60+m; };
+  const addMin = (t, n) => { const v = toMin(t) + n; return String(Math.floor(v/60)).padStart(2,'0') + ':' + String(v%60).padStart(2,'0'); };
+  const fmt = t => { if (!t) return ''; const [h,m] = t.split(':').map(Number); return `${((h+11)%12)+1}:${String(m).padStart(2,'0')} ${h>=12?'PM':'AM'}`; };
+  const colorFor = code => { let h = 0; for (const ch of code) h = (h*31 + ch.charCodeAt(0)) >>> 0; return PALETTE[h % PALETTE.length]; };
+
+  // ---- Slot grid (from the college reference timetable) ----
+  // Theory: each row = one day; columns = start times below (each lasts 50 min)
+  const THEORY_STARTS = ['08:00','09:00','10:00','11:00','12:00','14:00','15:00','16:00','17:00','18:00'];
+  const THEORY_GRID = {
+    Monday:    ['A1','F1','D1','TB1','TG1','A2','F2','D2','TB2','TG2'],
+    Tuesday:   ['B1','G1','E1','TC1','TAA1','B2','G2','E2','TC2','TAA2'],
+    Wednesday: ['C1','A1','F1','V1','V2','C2','A2','F2','TD2','TBB2'],
+    Thursday:  ['D1','B1','G1','TE1','TCC1','D2','B2','G2','TE2','TCC2'],
+    Friday:    ['E1','C1','TA1','TF1','TD1','E2','C2','TA2','TF2','TDD2'],
+    Saturday:  ['V8','X11','X12','Y11','Y12','X21','Z21','Y21','W21','W22'],
+  };
+  // Lab: L1..L60 (Mon..Fri, 6 per day in the morning block, then 6 in the afternoon block)
+  const LAB_TIMES = [['08:00','08:50'],['08:51','09:40'],['09:51','10:40'],['10:41','11:30'],['11:40','12:30'],['12:31','13:20'],
+                     ['14:00','14:50'],['14:51','15:40'],['15:51','16:40'],['16:41','17:30'],['17:40','18:30'],['18:31','19:20']];
+  const WEEK5 = ['Monday','Tuesday','Wednesday','Thursday','Friday'];
+
+  function sessionsForSlot(slot) {
+    const parts = String(slot || '').split('+').map(s => s.trim().toUpperCase()).filter(Boolean);
+    const out = [];
+    for (const p of parts) {
+      const lab = p.match(/^L(\d+)$/);
+      if (lab) {
+        const n = +lab[1];
+        if (n < 1 || n > 60) continue;
+        const b = Math.floor((n-1)/6);
+        const day = WEEK5[b % 5];
+        const col = Math.floor(b/5)*6 + (n-1)%6;
+        out.push({ day, start: LAB_TIMES[col][0], end: LAB_TIMES[col][1] });
+        continue;
+      }
+      for (const day of Object.keys(THEORY_GRID)) {
+        THEORY_GRID[day].forEach((code, i) => {
+          if (code === p) out.push({ day, start: THEORY_STARTS[i], end: addMin(THEORY_STARTS[i], 50) });
+        });
+      }
+    }
+    // Merge two consecutive lab periods on the same day into one session (e.g. L1+L2)
+    if (out.length === 2 && out.every(s => s.start && LAB_TIMES.some(t => t[0] === s.start)) && out[0].day === out[1].day && toMin(out[0].end) <= toMin(out[1].start)) {
+      if (parts.every(p => /^L\d+$/.test(p))) return [{ day: out[0].day, start: out[0].start, end: out[1].end }];
+    }
+    return out;
+  }
+
+  // ---- Parse raw text copied from the college website ----
+  function parseRaw(text) {
+    const lines = text.split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+    const recs = [];
+    let cur = null;
+    for (const l of lines) {
+      const m = l.match(/^([A-Z]{3,5}\d{3}[A-Z]?)\s+-\s+(.+)$/);
+      if (m) { cur = { code: m[1], name: m[2].trim(), type: '', slot: '', venue: '', faculty: '', classId: '' }; recs.push(cur); continue; }
+      if (!cur) continue;
+      if (!cur.type && /^\(.*\)$/.test(l)) { cur.type = l.replace(/[()]/g,'').trim(); continue; }
+      if (!cur.classId && /^VL\d+$/.test(l)) { cur.classId = l; continue; }
+      if (!cur.slot && /^[A-Z0-9]+(\+[A-Z0-9]+)?\s*-$/.test(l)) { cur.slot = l.replace(/\s*-$/,'').trim(); continue; }
+      if (cur.slot && !cur.venue && /^[A-Z]{2,5}\d{0,4}[A-Z]?$/.test(l)) { cur.venue = l; continue; }
+      if (cur.venue && !cur.faculty && /-$/.test(l)) { cur.faculty = l.replace(/\s*-$/,'').trim(); continue; }
+    }
+    return recs.filter(r => r.slot || r.name).map(r => ({ ...r, sessions: sessionsForSlot(r.slot), overridden: false }));
+  }
+
+  // Keep manual overrides from the old list; otherwise compute timings from the slot
+  function mergeCourses(existing, parsed) {
+    const old = new Map(existing.map(c => [c.code, c]));
+    return parsed.map(p => {
+      const o = old.get(p.code);
+      if (o && o.overridden) return { ...p, sessions: o.sessions, overridden: true };
+      return p;
+    });
+  }
+
+  // ---- State ----
+  function defaults() { return { courses: parseRaw($('defaultRaw').textContent), satSource: 'Monday' }; }
+  function load() {
+    try {
+      const s = JSON.parse(localStorage.getItem(KEY));
+      if (s && Array.isArray(s.courses)) return s;
+    } catch {}
+    return defaults();
+  }
+  let state = load();
+  const save = () => localStorage.setItem(KEY, JSON.stringify(state));
+
+  // Auto-select today (Sunday -> Monday; Saturday -> Saturday tab)
+  const todayIdx = () => { const d = new Date().getDay(); return d === 0 ? 0 : d - 1; };
+  let active = todayIdx();
+
+  function entriesFor(dayName) {
+    const src = dayName === 'Saturday' ? state.satSource : dayName;
+    const out = [];
+    for (const c of state.courses) for (const s of c.sessions) if (s.day === src) out.push({ c, s });
+    return out.sort((a, b) => toMin(a.s.start) - toMin(b.s.start));
+  }
+
+  // ---- Render ----
+  function renderTabs() {
+    const todayName = DAYS[todayIdx()];
+    $('tabs').innerHTML = SHORT.map((s, i) => `
+      <button class="tab ${i === active ? 'active' : ''} ${DAYS[i] === todayName ? 'today' : ''}" data-i="${i}">${s}</button>`).join('');
+    $('satbar').style.display = active === 5 ? 'flex' : 'none';
+    $('satSource').innerHTML = WEEK5.map(d => `<option ${d === state.satSource ? 'selected' : ''}>${d}</option>`).join('');
+  }
+
+  function card(c, s) {
+    const col = colorFor(c.code);
+    const time = s ? `${fmt(s.start)} - ${fmt(s.end)}` : 'Time not set';
+    return `
+      <div class="card" style="--c:${col}">
+        <div style="flex:1 1 300px;min-width:0">
+          <h3>${esc(c.name)}</h3>
+          <div class="chips">
+            <span class="chip time">${esc(time)}</span>
+            ${c.slot ? `<span class="chip">Slot ${esc(c.slot)}</span>` : ''}
+          </div>
+          <div class="meta">${[c.code, c.type, c.faculty].filter(Boolean).map(esc).join(' · ')}</div>
+          ${c.classId ? `<div class="meta">Class ID ${esc(c.classId)}</div>` : ''}
+        </div>
+        <div class="right">
+          ${c.venue ? `<span class="code">${esc(c.venue)}</span>` : ''}
+          <button class="btn no-print" data-edit="${esc(c.code)}">Edit</button>
+        </div>
+      </div>`;
+  }
+
+  function render() {
+    renderTabs();
+    const dayName = DAYS[active];
+    const list = entriesFor(dayName);
+    $('list').innerHTML = list.length
+      ? list.map(({ c, s }) => card(c, s)).join('')
+      : `<div class="empty">No classes on ${dayName}${dayName === 'Saturday' ? ` (repeating ${state.satSource})` : ''}.</div>`;
+
+    const unsched = state.courses.filter(c => !c.sessions.length);
+    $('unsched').innerHTML = unsched.length
+      ? `<div class="section-title">Slot not recognised (set day & time)</div><div class="list">${unsched.map(c => card(c, null)).join('')}</div>`
+      : '';
+  }
+
+  $('tabs').onclick = e => { const b = e.target.closest('.tab'); if (b) { active = +b.dataset.i; render(); } };
+  $('satSource').onchange = e => { state.satSource = e.target.value; save(); render(); };
+
+  // ---- Edit (manual override) ----
+  let editCode = null;
+  function openEdit(code) {
+    const c = state.courses.find(x => x.code === code);
+    if (!c) return;
+    editCode = code;
+    const s = c.sessions[0] || {};
+    $('editTitle').textContent = c.name;
+    $('editDay').value = s.day || 'Monday';
+    $('editStart').value = s.start || '';
+    $('editEnd').value = s.end || '';
+    $('editErr').textContent = '';
+    $('editOv').classList.add('open');
+  }
+  $('list').onclick = $('unsched').onclick = e => { const b = e.target.closest('[data-edit]'); if (b) openEdit(b.dataset.edit); };
+  $('editForm').onsubmit = e => {
+    e.preventDefault();
+    const day = $('editDay').value, start = $('editStart').value, end = $('editEnd').value;
+    if (toMin(end) <= toMin(start)) { $('editErr').textContent = 'End must be after start.'; return; }
+    state.courses = state.courses.map(c => c.code === editCode ? { ...c, sessions: [{ day, start, end }], overridden: true } : c);
+    save(); render(); $('editOv').classList.remove('open');
+  };
+
+  // ---- Update from raw paste ----
+  $('updateBtn').onclick = () => { $('rawText').value = ''; $('updErr').textContent = ''; $('updOv').classList.add('open'); };
+  $('updForm').onsubmit = e => {
+    e.preventDefault();
+    const parsed = parseRaw($('rawText').value);
+    if (!parsed.length) { $('updErr').textContent = 'No courses found. Paste the full table from the college website.'; return; }
+    state.courses = mergeCourses(state.courses, parsed);
+    save(); render(); $('updOv').classList.remove('open');
+    const missing = state.courses.filter(c => !c.sessions.length).length;
+    alert(`Timetable updated: ${parsed.length} course(s).` + (missing ? ` ${missing} slot(s) not recognised; set them with Edit.` : ''));
+  };
+
+  document.querySelectorAll('[data-close]').forEach(b => b.onclick = () => b.closest('.overlay').classList.remove('open'));
+  document.querySelectorAll('.overlay').forEach(o => o.addEventListener('click', e => { if (e.target === o) o.classList.remove('open'); }));
+
+  render();
+})();
+</script>
+<script>
+(() => {
+  const KEY = 'semester-timetable-v3';
+  const btn = document.getElementById('remBtn');
+  const supported = 'serviceWorker' in navigator && 'PushManager' in window;
+  const JSON_HDR = { 'Content-Type': 'application/json' };
+
+  const b64ToBytes = s => {
+    const pad = '='.repeat((4 - s.length % 4) % 4);
+    const raw = atob((s + pad).replace(/-/g, '+').replace(/_/g, '/'));
+    return Uint8Array.from(raw, c => c.charCodeAt(0));
+  };
+  function sessions() {
+    try {
+      const st = JSON.parse(localStorage.getItem(KEY));
+      return st.courses.flatMap(c => (c.sessions || []).map(s => ({
+        code: c.code, name: c.name, day: s.day, start: s.start, end: s.end, venue: c.venue
+      })));
+    } catch { return []; }
+  }
+  const lead = () => parseInt(localStorage.getItem('reminder-lead')) || 10;
+  const label = on => { btn.textContent = on ? 'Reminders on' : 'Enable reminders'; };
+
+  async function sync(sub) {
+    await fetch('/api/subscribe', { method: 'POST', headers: JSON_HDR,
+      body: JSON.stringify({ subscription: sub.toJSON(), sessions: sessions(), lead: lead() }) });
+  }
+
+  if (!supported) { btn.style.display = 'none'; return; }
+
+  (async () => {
+    const reg = await navigator.serviceWorker.register('/sw.js');
+    const sub = await reg.pushManager.getSubscription();
+    label(!!sub);
+    if (sub) sync(sub); // keep server's copy of the timetable current
+  })();
+
+  btn.onclick = async () => {
+    const reg = await navigator.serviceWorker.register('/sw.js');
+    let sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      await fetch('/api/unsubscribe', { method: 'POST', headers: JSON_HDR, body: JSON.stringify({ endpoint: sub.endpoint }) });
+      await sub.unsubscribe();
+      label(false);
+      return;
+    }
+    if (await Notification.requestPermission() !== 'granted') { alert('Notifications were blocked. Allow them in your phone settings.'); return; }
+    const { key } = await (await fetch('/api/vapid-public-key')).json();
+    sub = await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64ToBytes(key) });
+    await sync(sub);
+    label(true);
+    await fetch('/api/test', { method: 'POST', headers: JSON_HDR, body: JSON.stringify({ endpoint: sub.endpoint }) });
+  };
+})();
+</script>
+</body>
+</html>

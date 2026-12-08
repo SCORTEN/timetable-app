@@ -1,0 +1,9 @@
+{
+  "name": "Semester Timetable",
+  "short_name": "Timetable",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#030b17",
+  "theme_color": "#030b17"
+}
